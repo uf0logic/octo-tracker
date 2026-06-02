@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+
+  <title>FastPet — gentle fasting tracker</title>
+  <meta name="description" content="A gentle, ADHD-friendly intermittent fasting tracker. Grow a plant by staying consistent." />
+
+  <!-- PWA / mobile chrome -->
+  <meta name="theme-color" content="#0d141b" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FastPet" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- =================================================================
+       APP SHELL
+       Two top-level "views" toggled by JS: #view-home and #view-history.
+       Only one primary action is ever visible on the home screen.
+       ================================================================= -->
+  <div class="app">
+
+    <!-- ---------- Header ---------- -->
+    <header class="app-header">
+      <button id="btn-history" class="icon-btn" type="button" aria-label="Open history">
+        <!-- calendar / list icon -->
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+      </button>
+
+      <h1 class="app-title">FastPet</h1>
+
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="Open settings">
+        <!-- gear icon -->
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3.2" />
+          <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2.1 2.1M16.9 16.9 19 19M19 5l-2.1 2.1M7.1 16.9 5 19" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- ============================================================= -->
+    <!-- HOME VIEW                                                      -->
+    <!-- ============================================================= -->
+    <main id="view-home" class="view view-home" aria-label="Home">
+
+      <!-- ---------- Gamification: the plant ---------- -->
+      <section class="plant-stage" aria-label="Your plant">
+        <!-- Plant SVG is rendered/updated by the Plant class in app.js -->
+        <svg id="plant" class="plant" viewBox="0 0 200 220" aria-hidden="true">
+          <!-- pot -->
+          <g class="plant-pot">
+            <rect x="62" y="176" width="76" height="14" rx="7" class="pot-rim" />
+            <path d="M68 190 H132 L126 214 a6 6 0 0 1 -6 5 H80 a6 6 0 0 1 -6 -5 Z" class="pot-body" />
+            <!-- soil -->
+            <ellipse cx="100" cy="188" rx="32" ry="5" class="pot-soil" />
+          </g>
+
+          <!-- stem -->
+          <path id="plant-stem" class="plant-stem" d="M100 188 C100 160 100 140 100 118" />
+
+          <!-- leaves are injected here by JS -->
+          <g id="plant-leaves" class="plant-leaves"></g>
+
+          <!-- water drop (animated on a good fast) -->
+          <circle id="water-drop" class="water-drop" cx="100" cy="40" r="5" />
+        </svg>
+
+        <p id="plant-mood" class="plant-mood" aria-live="polite">A new sprout.</p>
+      </section>
+
+      <!-- ---------- Core fasting timer ---------- -->
+      <section class="timer-stage" aria-label="Fasting timer">
+        <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true">
+          <circle class="ring-track" cx="120" cy="120" r="108" />
+          <!-- progress stroke; dashoffset is driven by JS -->
+          <circle id="ring-progress" class="ring-progress" cx="120" cy="120" r="108" />
+        </svg>
+
+        <div class="timer-readout" role="timer" aria-live="off">
+          <span id="timer-state" class="timer-state">Ready</span>
+          <strong id="timer-clock" class="timer-clock">00:00:00</strong>
+          <span id="timer-target" class="timer-target"></span>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================================================= -->
+    <!-- HISTORY VIEW                                                   -->
+    <!-- ============================================================= -->
+    <section id="view-history" class="view view-history" aria-label="History" hidden>
+      <div class="history-head">
+        <button id="btn-history-back" class="icon-btn" type="button" aria-label="Back to home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <h2>History</h2>
+        <span class="icon-btn-spacer" aria-hidden="true"></span>
+      </div>
+
+      <!-- Plant diary: weekly heatmap of successful / missed fasts -->
+      <section class="diary" aria-label="Plant diary">
+        <h3 class="section-label">Plant diary</h3>
+        <div id="diary-heatmap" class="diary-heatmap" role="img" aria-label="Weekly fasting heatmap"></div>
+        <p class="diary-legend">
+          <span class="legend-dot is-hit"></span> success
+          <span class="legend-dot is-miss"></span> miss
+          <span class="legend-dot is-empty"></span> none
+        </p>
+      </section>
+
+      <!-- Day-by-day meal log; user can step through previous days -->
+      <section class="day-log" aria-label="Daily meal log">
+        <div class="day-nav">
+          <button id="btn-day-prev" class="icon-btn" type="button" aria-label="Previous day">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>
+          <h3 id="day-label" class="day-label">Today</h3>
+          <button id="btn-day-next" class="icon-btn" type="button" aria-label="Next day">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+          </button>
+        </div>
+        <ul id="meal-list" class="meal-list" aria-live="polite"></ul>
+      </section>
+    </section>
+
+    <!-- ---------- Primary action (always exactly one) ---------- -->
+    <div class="action-bar">
+      <button id="btn-action" class="action-btn is-start" type="button">
+        <span id="action-label">Start Eating</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       OVERLAYS (non-blocking; each dismissible with a single tap)
+       ================================================================= -->
+
+  <!-- Undo snackbar -->
+  <div id="snackbar" class="snackbar" role="status" aria-live="polite" hidden>
+    <span id="snackbar-text">Meal logged</span>
+    <button id="btn-undo" class="snackbar-undo" type="button">Undo</button>
+  </div>
+
+  <!-- --- CALORIE TRACKER MODULE STARTS HERE --- -->
+  <!--
+    Skippable slide-up panel shown the moment a fast begins.
+    Today it only stores a free-text note next to the meal record.
+    A future calorie database can hook into the same save path
+    (see saveFoodNote / pendingMeal in app.js) without UI changes.
+  -->
+  <div id="food-scrim" class="scrim" hidden></div>
+  <aside id="food-panel" class="food-panel" role="dialog" aria-modal="false" aria-labelledby="food-title" hidden>
+    <div class="food-grip" aria-hidden="true"></div>
+    <h2 id="food-title" class="food-title">What did you eat? <span class="food-optional">(optional)</span></h2>
+    <textarea id="food-input" class="food-input" rows="2"
+      placeholder="e.g., chicken salad, water…"
+      enterkeyhint="done" autocomplete="off"></textarea>
+    <!-- Placeholder for future calorie UI (macro chips, search, etc.) -->
+    <div class="food-actions">
+      <button id="btn-food-skip" class="btn-ghost" type="button">Skip</button>
+      <button id="btn-food-save" class="btn-filled" type="button">Save</button>
+    </div>
+  </aside>
+  <!-- --- CALORIE TRACKER MODULE ENDS HERE --- -->
+
+  <!-- Settings panel -->
+  <div id="settings-scrim" class="scrim" hidden></div>
+  <aside id="settings-panel" class="settings-panel" role="dialog" aria-modal="false" aria-labelledby="settings-title" hidden>
+    <div class="food-grip" aria-hidden="true"></div>
+    <div class="settings-head">
+      <h2 id="settings-title">Settings</h2>
+      <button id="btn-settings-close" class="icon-btn" type="button" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+
+    <label class="setting-row">
+      <span>Light mode</span>
+      <input id="toggle-theme" type="checkbox" class="switch" />
+    </label>
+
+    <label class="setting-row">
+      <span>Gentle reminders</span>
+      <input id="toggle-notify" type="checkbox" class="switch" />
+    </label>
+
+    <div class="setting-row stacked">
+      <span>Short fast (after first meal)</span>
+      <div class="stepper" data-target="short">
+        <button class="step-btn" data-step="-1" type="button" aria-label="Decrease">−</button>
+        <output id="short-hours">8</output><span class="unit">h</span>
+        <button class="step-btn" data-step="1" type="button" aria-label="Increase">+</button>
+      </div>
+    </div>
+
+    <div class="setting-row stacked">
+      <span>Long fast (overnight)</span>
+      <div class="stepper" data-target="long">
+        <button class="step-btn" data-step="-1" type="button" aria-label="Decrease">−</button>
+        <output id="long-hours">16</output><span class="unit">h</span>
+        <button class="step-btn" data-step="1" type="button" aria-label="Increase">+</button>
+      </div>
+    </div>
+
+    <button id="btn-clear-data" class="btn-danger" type="button">Clear all data</button>
+    <p class="settings-note">Everything stays on this device. No account, no cloud.</p>
+  </aside>
+
+  <!-- Add to Home Screen prompt (custom, shown after 3 successful fasts) -->
+  <div id="a2hs" class="a2hs" role="dialog" aria-labelledby="a2hs-title" hidden>
+    <div class="a2hs-body">
+      <img src="./icons/icon-192.png" alt="" class="a2hs-icon" width="44" height="44" />
+      <div>
+        <strong id="a2hs-title">Keep FastPet close</strong>
+        <p id="a2hs-text">Add it to your home screen for one-tap check-ins.</p>
+      </div>
+    </div>
+    <div class="a2hs-actions">
+      <button id="btn-a2hs-dismiss" class="btn-ghost" type="button">Not now</button>
+      <button id="btn-a2hs-install" class="btn-filled" type="button">Add</button>
+    </div>
+  </div>
+
+  <!-- Toast for note viewing / generic messages -->
+  <div id="note-pop" class="note-pop" role="dialog" aria-labelledby="note-pop-title" hidden>
+    <div class="note-pop-card">
+      <h3 id="note-pop-title">Food note</h3>
+      <p id="note-pop-text"></p>
+      <button id="btn-note-close" class="btn-filled" type="button">Close</button>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
